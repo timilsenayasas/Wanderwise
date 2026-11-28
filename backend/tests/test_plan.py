@@ -563,3 +563,203 @@ def test_duplicate_itinerary_succeeds_after_retry(client, monkeypatch):
     assert len(prompts) == 2
     assert "Art Institute" in prompts[1]
     assert plan_row_counts() == (2, 4, 2)
+    # --- A16: Swap individual activities -------------------------------------
+
+
+def test_swap_activity_preserves_itinerary(client, monkeypatch):
+    replacement = activity(
+        "Field Museum", "sightseeing", 50,
+        start="09:00", minutes=120, travel=20
+    )
+
+    prompts = use_fake_gemini(
+        monkeypatch, FIRST_PLAN, replacement
+    )
+
+    register(client)
+    trip_id = create_trip(client)
+    add_user_line(trip_id, amount=300.0)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    selected = original["days"][0]["activities"][0]
+
+    response = client.post(
+        f"{url}/activities/{selected['id']}/swap"
+    )
+
+    assert response.status_code == 200
+    updated = response.json()
+    swapped = updated["days"][0]["activities"][0]
+
+    assert swapped["name"] == "Field Museum"
+    assert swapped["id"] == selected["id"]
+    assert swapped["category"] == selected["category"]
+    assert swapped["start_time"] == selected["start_time"]
+    assert swapped["end_time"] == selected["end_time"]
+    assert swapped["duration_minutes"] == selected["duration_minutes"]
+    assert swapped["estimated_cost"] == 50
+
+    # Other activities and days remain unchanged.
+    assert updated["days"][0]["activities"][1:] == (
+        original["days"][0]["activities"][1:]
+    )
+    assert updated["days"][1:] == original["days"][1:]
+    assert updated["days"][0]["id"] == original["days"][0]["id"]
+
+    # Budget reflects the replacement cost.
+    assert updated["total_estimated_cost"] == 115.0
+
+    costs = {
+        (item["source"], item["category"]): item["amount"]
+        for item in updated["cost_items"]
+    }
+
+    assert costs[("plan", "activities")] == 50.0
+    assert costs[("plan", "food")] == 65.0
+    assert costs[("user", "lodging")] == 300.0
+
+    # Changes persist after reload.
+    assert client.get(url).json() == updated
+    assert len(prompts) == 2
+    assert plan_row_counts() == (2, 4, 3)
+
+
+def test_swap_rejects_duplicate_activity(client, monkeypatch):
+    duplicate = activity(
+        "Lakefront walk", "sightseeing", 20,
+        start="09:00", minutes=120
+    )
+
+    use_fake_gemini(monkeypatch, FIRST_PLAN, duplicate)
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    activity_id = original["days"][0]["activities"][0]["id"]
+
+    response = client.post(
+        f"{url}/activities/{activity_id}/swap"
+    )
+
+    assert response.status_code == 503
+    assert client.get(url).json() == original
+
+
+def test_swap_rejects_wrong_category(client, monkeypatch):
+    replacement = activity(
+        "New restaurant", "meal", 30,
+        start="09:00", minutes=120
+    )
+
+    use_fake_gemini(monkeypatch, FIRST_PLAN, replacement)
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    activity_id = original["days"][0]["activities"][0]["id"]
+
+    response = client.post(
+        f"{url}/activities/{activity_id}/swap"
+    )
+
+    assert response.status_code == 503
+    assert client.get(url).json() == original
+
+
+def test_swap_rejects_wrong_time_slot(client, monkeypatch):
+    replacement = activity(
+        "Field Museum", "sightseeing", 30,
+        start="14:00", minutes=120
+    )
+
+    use_fake_gemini(monkeypatch, FIRST_PLAN, replacement)
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    activity_id = original["days"][0]["activities"][0]["id"]
+
+    response = client.post(
+        f"{url}/activities/{activity_id}/swap"
+    )
+
+    assert response.status_code == 503
+    assert client.get(url).json() == original
+
+
+def test_swap_invalid_ai_response_keeps_plan(client, monkeypatch):
+    use_fake_gemini(monkeypatch, FIRST_PLAN, "invalid JSON")
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    activity_id = original["days"][0]["activities"][0]["id"]
+
+    response = client.post(
+        f"{url}/activities/{activity_id}/swap"
+    )
+
+    assert response.status_code == 503
+    assert client.get(url).json() == original
+
+
+def test_swap_requires_login(client):
+    response = client.post(
+        "/api/trips/1/plan/activities/1/swap"
+    )
+    assert response.status_code == 401
+
+
+def test_swap_another_users_activity_returns_404(
+    client, monkeypatch
+):
+    prompts = use_fake_gemini(monkeypatch, FIRST_PLAN)
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+    activity_id = original["days"][0]["activities"][0]["id"]
+
+    client.post("/api/auth/logout")
+    register(client, email="second@example.com")
+
+    response = client.post(
+        f"{url}/activities/{activity_id}/swap"
+    )
+
+    assert response.status_code == 404
+    assert len(prompts) == 1
+
+
+def test_swap_missing_activity_returns_404(client, monkeypatch):
+    prompts = use_fake_gemini(monkeypatch, FIRST_PLAN)
+    register(client)
+    trip_id = create_trip(client)
+
+    url = f"/api/trips/{trip_id}/plan"
+    original = client.post(url).json()
+
+    response = client.post(
+        f"{url}/activities/999999/swap"
+    )
+
+    assert response.status_code == 404
+    assert client.get(url).json() == original
+    assert len(prompts) == 1
+
+
+def test_swap_without_saved_plan_returns_404(client):
+    register(client)
+    trip_id = create_trip(client)
+
+    response = client.post(
+        f"/api/trips/{trip_id}/plan/activities/1/swap"
+    )
+
+    assert response.status_code == 404

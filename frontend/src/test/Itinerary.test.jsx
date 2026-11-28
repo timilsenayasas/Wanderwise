@@ -597,3 +597,202 @@ describe("Hotel names on the Itinerary", () => {
     expect(nameRequests()).toHaveLength(2);
   });
 });
+describe('A16 Activity Swap', () => {
+  it('shows a swap button for each activity', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago', 'Lakefront Walk'));
+    renderTrip();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeInTheDocument();
+  });
+
+  it('replaces only the selected activity', async () => {
+    const original = savedPlan(
+      'Art Institute of Chicago',
+      'Lakefront Walk',
+    );
+    const updated = structuredClone(original);
+    updated.days[0].activities[0].name = 'Field Museum';
+
+    mockLoad(original);
+    api.post.mockResolvedValue(updated);
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/trips/7/plan/activities/1/swap',
+    );
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+    expect(screen.getByText('Lakefront Walk')).toBeInTheDocument();
+    expect(screen.queryByText('Art Institute of Chicago'))
+      .not.toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the budget after a successful swap', async () => {
+    const original = savedPlan('Art Institute of Chicago');
+    const updated = savedPlan('Field Museum');
+    updated.days[0].activities[0].estimated_cost = 50;
+    updated.total_estimated_cost = 50;
+
+    mockLoad(original);
+
+    const loadNormally = api.get.getMockImplementation();
+    let swapped = false;
+
+    api.get.mockImplementation((path) => {
+      if (path.endsWith('/budget') && swapped) {
+        return Promise.resolve({
+          ...budgetResponse(),
+          total: 460.50,
+          breakdown: {
+            plan: 115,
+            lodging: 300,
+            other: 45.50,
+          },
+        });
+      }
+      return loadNormally(path);
+    });
+
+    api.post.mockImplementation(async () => {
+      swapped = true;
+      return updated;
+    });
+
+    renderTrip();
+
+    await waitFor(() =>
+      expect(screen.getByText('Estimated total').nextElementSibling)
+        .toHaveTextContent('$442.50'),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Estimated total').nextElementSibling)
+        .toHaveTextContent('$460.50'),
+    );
+  });
+
+  it('disables other swaps and regeneration while swapping', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago', 'Lakefront Walk'));
+
+    let finishSwap;
+    api.post.mockImplementation(
+      () => new Promise((resolve) => {
+        finishSwap = resolve;
+      }),
+    );
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', { name: /regenerate/i }),
+    ).toBeDisabled();
+
+    finishSwap(savedPlan('Field Museum', 'Lakefront Walk'));
+
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeEnabled();
+  });
+
+  it('preserves the original itinerary when a swap fails', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+
+    api.post.mockRejectedValue(
+      new ApiError('Activity swap unavailable. Please retry.', 503),
+    );
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Activity swap unavailable. Please retry.');
+
+    expect(screen.getByText('Art Institute of Chicago'))
+      .toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    ).toBeEnabled();
+  });
+
+  it('shows the replacement activity on the map', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'test-browser-key');
+
+    const original = locatedPlan();
+    const updated = structuredClone(original);
+
+    Object.assign(updated.days[0].activities[0], {
+      name: 'Field Museum',
+      location: '1400 S Lake Shore Drive',
+      latitude: 41.8663,
+      longitude: -87.6170,
+    });
+
+    mockLoad(original);
+    api.post.mockResolvedValue(updated);
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    await screen.findByText('Field Museum');
+
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'Map' }),
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Marker 1. Field Museum',
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Marker 1. Art Institute of Chicago',
+      }),
+    ).not.toBeInTheDocument();
+  });
+});

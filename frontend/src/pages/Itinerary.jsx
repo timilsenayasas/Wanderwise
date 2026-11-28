@@ -50,6 +50,7 @@ export default function Itinerary() {
   const [loadError, setLoadError] = useState('');
   const [plan, setPlan] = useState(null);
   const [planning, setPlanning] = useState(false);
+  const [swappingActivityId, setSwappingActivityId] = useState(null);
   const [planError, setPlanError] = useState('');
   const [confirming, setConfirming] = useState(false);
   // Stay searches Google (billed), so it mounts on first open and then stays, hidden, until the page closes.
@@ -188,8 +189,30 @@ export default function Itinerary() {
   if (trip && trip.interests.length === 0) {
     missingForPlan.push('at least one interest');
   }
+    async function swapActivity(activityId) {
+  if (planning || swappingActivityId !== null) return;
 
-  async function generatePlan() {
+  setSwappingActivityId(activityId);
+  setPlanError('');
+  setConfirming(false);
+
+  try {
+    const updatedPlan = await api.post(
+      `/trips/${tripId}/plan/activities/${activityId}/swap`
+    );
+
+    setBudget(undefined);
+    setPlan(updatedPlan);
+  } catch (err) {
+    setPlanError(
+      err.message || 'Could not swap this activity. Please try again.'
+    );
+    } finally {
+    setSwappingActivityId(null);
+  }
+}
+
+async function generatePlan() {
     setPlanning(true);
     setPlanError('');
     setConfirming(false);
@@ -470,6 +493,7 @@ export default function Itinerary() {
                   }
                   loading={planning}
                   loadingText="Regenerating…"
+                  disabled={swappingActivityId !== null}
                   aria-expanded={confirming}
                   aria-controls="regenerate-confirm"
                 >
@@ -533,6 +557,9 @@ export default function Itinerary() {
                 lodging={lodging}
                 onShowStay={() => showTab('stay')}
                 onSetNight={setNight}
+                onSwapActivity={swapActivity}
+swappingActivityId={swappingActivityId}
+swapDisabled={planning || confirming}
               />
             </section>
           )}
