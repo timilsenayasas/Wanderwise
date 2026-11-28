@@ -126,7 +126,7 @@ export default function Itinerary() {
       .then((names) => {
         if (!cancelled) rememberHotelNames(names);
       })
-      .catch(() => {}) // the days say "your hotel in …" instead
+      .catch(() => { }) // the days say "your hotel in …" instead
       .finally(() => {
         if (!cancelled) release();
       });
@@ -364,7 +364,7 @@ export default function Itinerary() {
             <dd>{formatBudget(trip.budget)}</dd>
           </div>
         </dl>
-                <Button to={`/trips/${tripId}/edit`} variant="secondary">
+        <Button to={`/trips/${tripId}/edit`} variant="secondary">
           Edit Trip
         </Button>
 
@@ -591,7 +591,7 @@ export default function Itinerary() {
         </TabPanel>
 
         <TabPanel idPrefix="trip" id="weather" selected={tab}>
-          {tab === 'weather' && <WeatherTab trip={trip} />}
+          {tab === 'weather' && <WeatherTab trip={trip} itinerary={plan} />}
         </TabPanel>
       </div>
     </div>

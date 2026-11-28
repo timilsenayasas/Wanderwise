@@ -90,3 +90,25 @@
   color: var(--color-error);
   font-weight: 500;
 }
+
+/* Keep itinerary sections within the available screen width. */
+.trip-page,
+.trip-page__sections {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trip-page .tabs__panel {
+  min-width: 0;
+}
+
+/* Allow all five navigation tabs to remain accessible on mobile. */
+@media (max-width: 480px) {
+  .trip-page .tabs {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .trip-page .tabs__tab {
+    padding-inline: var(--space-2);
+  }
+}
