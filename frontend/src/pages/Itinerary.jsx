@@ -11,6 +11,7 @@ import { api } from '../api/client';
 import BudgetTab from '../components/BudgetTab';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import DestinationPhoto from '../components/DestinationPhoto';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ItineraryView from '../components/ItineraryView';
@@ -126,7 +127,7 @@ export default function Itinerary() {
       .then((names) => {
         if (!cancelled) rememberHotelNames(names);
       })
-      .catch(() => {}) // the days say "your hotel in …" instead
+      .catch(() => { }) // the days say "your hotel in …" instead
       .finally(() => {
         if (!cancelled) release();
       });
@@ -335,7 +336,10 @@ export default function Itinerary() {
         </span>
 
         <h1>Your trip to {trip.destination}</h1>
-
+        <DestinationPhoto
+          destination={trip.destination}
+          variant="banner"
+        />
         <dl className="trip-page__facts">
           <div>
             <dt>Dates</dt>
@@ -364,7 +368,7 @@ export default function Itinerary() {
             <dd>{formatBudget(trip.budget)}</dd>
           </div>
         </dl>
-                <Button to={`/trips/${tripId}/edit`} variant="secondary">
+        <Button to={`/trips/${tripId}/edit`} variant="secondary">
           Edit Trip
         </Button>
 
