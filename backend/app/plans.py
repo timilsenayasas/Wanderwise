@@ -22,6 +22,7 @@ from app.models import (
     TripLodging,
     TripNightOverride,
     TripStaySplit,
+    TripShare,
 )
 from app.schemas import (
     CostItemOut,
@@ -76,6 +77,7 @@ def clear_trip(trip: Trip, db: Session) -> None:
     The caller commits. (Regenerating only clears the plan: overrides and choices outlive it.)
     """
     clear_plan(trip, db)
+    db.execute(delete(TripShare).where(TripShare.trip_id == trip.id))
     db.execute(delete(TripHotelEstimate).where(TripHotelEstimate.trip_id == trip.id))
     db.execute(delete(TripNightOverride).where(TripNightOverride.trip_id == trip.id))
     db.execute(delete(TripStaySplit).where(TripStaySplit.trip_id == trip.id))
