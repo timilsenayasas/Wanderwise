@@ -20,6 +20,7 @@ import Itinerary from './pages/Itinerary';
 import MyTrips from './pages/MyTrips';
 import Profile from './pages/Profile';
 import NotFound from './pages/NotFound';
+import SharedTrip from './pages/SharedTrip';
 
 const PAGE_TITLES = {
   '/': 'Plan it. Price it. Pack it.',
@@ -31,6 +32,7 @@ const PAGE_TITLES = {
   '/trips/:tripId/edit': 'Edit Trip',
   '/trips/:tripId': 'Itinerary',
   '/profile': 'Profile',
+  '/shared/:token': 'Shared Itinerary',
 };
 
 /** Layout with navbar + footer. Login/Register render full-screen instead. */
@@ -91,6 +93,7 @@ export default function App() {
 
         {/* Register handles its own "already logged in" redirect. */}
         <Route path="/register" element={<Register />} />
+        <Route path="/shared/:token" element={<SharedTrip />} />
 
         <Route element={<AppLayout />}>
           <Route path="/" element={<Landing />} />

@@ -16,6 +16,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ItineraryView from '../components/ItineraryView';
 import PackingListTab from '../components/PackingListTab';
+import TripSharing from '../components/TripSharing';
 import Skeleton from '../components/Skeleton';
 import Spinner from '../components/Spinner';
 import Tabs, { TabPanel, tabId } from '../components/Tabs';
@@ -698,6 +699,7 @@ async function generatePlan() {
                   5 to 20 seconds.
                 </p>
               )}
+              <TripSharing key={trip.id} tripId={trip.id} />
 
               <ItineraryView
                 itinerary={plan}

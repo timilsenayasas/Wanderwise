@@ -454,3 +454,29 @@ class DestinationPhoto(Base):
         default=utcnow,
         nullable=False,
     )
+class TripShare(Base):
+    """A17: Secure read-only sharing link for a trip."""
+
+    __tablename__ = "trip_shares"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    token: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        nullable=False,
+    )

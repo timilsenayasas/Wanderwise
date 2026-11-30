@@ -479,3 +479,29 @@ class PackingListOut(BaseModel):
     trip_id: int
     destination: str
     sections: PackingListSections
+
+
+# --- Trip sharing (A17) ---------------------------------------------------
+
+class TripShareOut(BaseModel):
+    enabled: bool
+    token: str | None = None
+
+
+class SharedItineraryDay(BaseModel):
+    day_number: int
+    date: date
+    base_city: str | None
+    in_transit: bool
+    activities: list[ItineraryActivity]
+
+
+class SharedTripOut(BaseModel):
+    destination: str
+    origin: str
+    start_date: date
+    end_date: date
+    travelers: int
+    currency: str
+    total_estimated_cost: float
+    days: list[SharedItineraryDay]
