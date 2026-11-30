@@ -19,7 +19,7 @@ os.environ["COOKIE_SECURE"] = "false"
 
 # Ignore any real key in backend/.env, so tests never make billed Geocoding calls.
 os.environ["MAPS_API_KEY"] = ""
-os.environ["PEXELS_API_KEY"] = ""
+os.environ["UNSPLASH_ACCESS_KEY"] = ""
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -29,7 +29,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.rate_limit import login_limiter  # noqa: E402
-from app.services import geocoding, places, pexels  # noqa: E402
+from app.services import geocoding, places, unsplash  # noqa: E402
 
 VALID_USER = {
     "email": "Ada@Example.com",
@@ -49,13 +49,13 @@ def no_real_geocoding(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_real_pexels(monkeypatch):
-    """Prevent tests from making real Pexels API requests."""
+def no_real_unsplash(monkeypatch):
+    """Prevent tests from making real Unsplash API requests."""
 
     def refuse(*args, **kwargs):
-        pytest.fail("Test tried to call the real Pexels API")
+        pytest.fail("Test tried to call the real Unsplash API")
 
-    monkeypatch.setattr(pexels.httpx, "get", refuse)
+    monkeypatch.setattr(unsplash.httpx, "get", refuse)
 
 
 @pytest.fixture(autouse=True)
