@@ -87,6 +87,16 @@
   border-radius: var(--radius-pill);
 }
 
+/* A14: under the newest reply, on its own line so it never squeezes the log. */
+.chat-panel__undo {
+  display: flex;
+}
+
+.chat-panel__undo .btn {
+  white-space: normal;
+  text-align: left;
+}
+
 .chat-panel__examples {
   display: grid;
   gap: var(--space-2);

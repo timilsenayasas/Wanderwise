@@ -232,6 +232,8 @@ class SavedPlanOut(BaseModel):
     total_estimated_cost: float
     days: list[SavedDay]
     cost_items: list[CostItemOut]
+    # A14: the last chat change can be undone.
+    can_undo: bool = False
 
 
 # --- Budget (A2) ----------------------------------------------------------

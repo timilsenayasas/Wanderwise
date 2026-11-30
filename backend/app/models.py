@@ -105,6 +105,9 @@ class Trip(Base):
     # Stored comma-separated; the API exposes it as a list.
     interests: Mapped[str | None] = mapped_column(nullable=True)
 
+    # The plan before the last chat change, for undo (A14).
+    previous_plan_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,
