@@ -23,6 +23,7 @@ import { formatBudget, formatDateRange, tripLength } from '../lib/format';
 import './MyTrips.css'; // interest tags
 import './Itinerary.css';
 import WeatherTab from '../components/WeatherTab';
+import { downloadCalendar } from '../lib/calendarExport';
 
 // The map and hotel code is only downloaded when someone opens its tab.
 const TripMap = lazy(() => import('../components/TripMap'));
@@ -396,6 +397,15 @@ async function generatePlan() {
         <Button to={`/trips/${tripId}/edit`} variant="secondary">
           Edit Trip
         </Button>
+
+        {plan?.days?.some((day) => day.activities?.length > 0) && (
+          <Button
+            variant="secondary"
+            onClick={() => downloadCalendar(plan)}
+          >
+            Add to calendar
+          </Button>
+        )}
 
         {trip.interests.length > 0 && (
           <ul
