@@ -645,7 +645,7 @@ swapDisabled={planning || confirming}
         </TabPanel>
 
         <TabPanel idPrefix="trip" id="weather" selected={tab}>
-          {tab === 'weather' && <WeatherTab trip={trip} />}
+          {tab === 'weather' && <WeatherTab trip={trip} itinerary={plan} />}
         </TabPanel>
 
         <TabPanel idPrefix="trip" id="packing" selected={tab}>
