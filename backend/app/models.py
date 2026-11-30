@@ -425,7 +425,7 @@ class PlanAlternative(Base):
 
 
 class DestinationPhoto(Base):
-    """B3: Cached Pexels destination photo, shared across trips."""
+    """B3: Cached Unsplash destination photo, shared across trips."""
 
     __tablename__ = "destination_photos"
 
