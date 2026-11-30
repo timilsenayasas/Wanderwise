@@ -1,5 +1,7 @@
 .trip-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-6);
 }
 
@@ -89,4 +91,244 @@
   background: var(--color-error-soft);
   color: var(--color-error);
   font-weight: 500;
+}
+/* F4 - Prevent horizontal overflow on mobile */
+@media (max-width: 600px) {
+  .trip-page,
+  .trip-page__sections,
+  .trip-page__plan,
+  .trip-page__confirm {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .trip-page .tabs__panel {
+    min-width: 0;
+  }
+
+  .trip-page .tabs {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
+
+/* Keep itinerary sections within the available screen width. */
+.trip-page,
+.trip-page__sections {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trip-page .tabs__panel {
+  min-width: 0;
+}
+
+/* Allow all five navigation tabs to remain accessible on mobile. */
+@media (max-width: 480px) {
+  .trip-page .tabs {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .trip-page .tabs__tab {
+    padding-inline: var(--space-2);
+  }
+}
+
+.trip-page__plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media print {
+  @page {
+    margin: 0.6in;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide navigation and interactive controls */
+  .navbar,
+  .trip-page__actions,
+  .trip-page__plan-actions,
+  .trip-page__plan-cta,
+  .trip-page__confirm,
+  [role="tablist"],
+  button {
+    display: none !important;
+  }
+
+  /* Use a clean, readable print layout */
+  .trip-page {
+    display: block;
+    color: #111111 !important;
+    background: #ffffff !important;
+  }
+
+  .trip-page * {
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+
+  .trip-page__sections,
+  .trip-page__plan {
+    display: block;
+  }
+
+  /* Keep each day and its activities together */
+  .itinerary__days > li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .itinerary__day-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .itinerary__activities > li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Make cards printer-friendly */
+  .trip-page .card {
+    background: #ffffff !important;
+    border: 1px solid #dddddd !important;
+  }
+}
+
+/* A22: Getting there */
+.getting-there {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.getting-there__results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+}
+
+.getting-there__option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.getting-there__results > .text-muted {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .getting-there__results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A15 - Plan comparison dark mode */
+:root[data-theme="dark"] .trip-page__plan h2,
+:root[data-theme="dark"] .trip-page__confirm h3,
+:root[data-theme="dark"] .trip-page__confirm h4 {
+  color: var(--color-text);
+}
+/* A15 - Dark mode comparison buttons */
+:root[data-theme="dark"] .trip-page__plan .btn--secondary {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+:root[data-theme="dark"] .trip-page__plan .btn--secondary:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+/* A15 - Responsive itinerary comparison */
+.trip-page__comparison-switch {
+  display: none;
+}
+
+.trip-page__comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.trip-page__comparison-card {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+/* Mobile comparison */
+@media (max-width: 600px) {
+  .trip-page__comparison-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .trip-page__comparison-switch .btn {
+    flex: 1;
+    white-space: normal;
+  }
+
+  .trip-page__comparison-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trip-page__comparison-card {
+    display: none;
+  }
+
+  .trip-page__comparison-card--active {
+    display: block;
+  }
+
+  .trip-page__confirm {
+    min-width: 0;
+    padding: var(--space-3);
+  }
+}
+/* A15 - Prevent mobile grid overflow */
+@media (max-width: 600px) {
+  .trip-page,
+  .trip-page__sections,
+  .trip-page__plan,
+  .trip-page__confirm {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .trip-page .tabs__panel {
+    min-width: 0;
+  }
+
+  .trip-page .tabs {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .trip-page__comparison-card ul {
+    padding-left: 1.25rem;
+  }
 }

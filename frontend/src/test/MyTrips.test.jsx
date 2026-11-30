@@ -44,6 +44,17 @@ function renderPage() {
 beforeEach(() => {
   api.get.mockReset();
   api.delete.mockReset();
+
+  api.get.mockImplementation(async (path) => {
+    if (path.startsWith('/photos?')) {
+      return {
+        photo_url: null,
+        photographer: null,
+        photographer_url: null,
+      };
+    }
+    throw new Error(`Unexpected API request: ${path}`);
+  });
 });
 
 describe('MyTrips', () => {
@@ -142,7 +153,9 @@ describe('MyTrips', () => {
       await screen.findByRole('heading', { name: 'New York, NY' }),
     ).toBeInTheDocument();
 
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(
+      api.get.mock.calls.filter(([path]) => path === '/trips')
+    ).toHaveLength(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -173,7 +186,9 @@ describe('MyTrips', () => {
       screen.getByRole('button', { name: /retrying/i }),
     ).toBeDisabled();
 
-    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(
+      api.get.mock.calls.filter(([path]) => path === '/trips')
+    ).toHaveLength(2);
 
     // The error remains visible while retrying.
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -187,7 +202,9 @@ describe('MyTrips', () => {
     ).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(api.get).toHaveBeenCalledTimes(2);
+      expect(
+        api.get.mock.calls.filter(([path]) => path === '/trips')
+      ).toHaveLength(2);
     });
   });
 

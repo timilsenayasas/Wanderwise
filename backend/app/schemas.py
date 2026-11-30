@@ -461,7 +461,47 @@ class LodgingPinOut(BaseModel):
 
     stay_number: int
     city: str
-    part: int | None = None  # a split stay's part, so its pins can be told apart
+    part: int | None = None
     parts: int | None = None
     latitude: float
     longitude: float
+    check_in: date
+    check_out: date
+
+class PackingListSections(BaseModel):
+    clothing: list[str]
+    weather_essentials: list[str]
+    activity_gear: list[str]
+    personal_essentials: list[str]
+
+
+class PackingListOut(BaseModel):
+    trip_id: int
+    destination: str
+    sections: PackingListSections
+
+
+# --- Trip sharing (A17) ---------------------------------------------------
+
+class TripShareOut(BaseModel):
+    enabled: bool
+    token: str | None = None
+
+
+class SharedItineraryDay(BaseModel):
+    day_number: int
+    date: date
+    base_city: str | None
+    in_transit: bool
+    activities: list[ItineraryActivity]
+
+
+class SharedTripOut(BaseModel):
+    destination: str
+    origin: str
+    start_date: date
+    end_date: date
+    travelers: int
+    currency: str
+    total_estimated_cost: float
+    days: list[SharedItineraryDay]

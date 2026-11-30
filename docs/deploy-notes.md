@@ -2,6 +2,21 @@
 
 Things to get right when we deploy WanderWise. Most come from F3 (login security).
 
+## Where it runs
+
+- **Render**, region Ohio:
+  - Static Site `wanderwise`: root `frontend`, build `npm ci && npm run build`, publish `dist`.
+  - Web Service `wanderwise-api`: root `backend`, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+  - Free Render Postgres `wanderwise-db`.
+- The static site has two rewrite rules, in this order: `/api/*` → the API service's `/api/*`, then `/*` → `/index.html`. The browser sees one site, so the `SameSite=Lax` cookie works.
+- Env vars set on Render (names only, values stay in Render):
+  - API: `DATABASE_URL`, `JWT_SECRET`, `COOKIE_SECURE=true`, `CORS_ORIGINS`, `FORWARDED_ALLOW_IPS=*`, `LLM_API_KEY`, `MAPS_API_KEY`, `PYTHON_VERSION`
+  - Static site: `NODE_VERSION`, `VITE_GOOGLE_MAPS_KEY`, `VITE_GOOGLE_MAPS_MAP_ID`
+- Every merge to `main` deploys by itself.
+- The free web service sleeps after 15 idle minutes.
+- The free database expires 30 days after creation. It was created Nov 30, 2026, so it expires around Dec 30, 2026.
+- Server Maps key: API-restricted to Geocoding + Places (New). There's no IP restriction because free Render has no fixed outbound IP.
+
 ## Backend settings
 
 Set these on the host, not in a committed file:

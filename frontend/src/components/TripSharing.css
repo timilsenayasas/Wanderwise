@@ -1,0 +1,72 @@
+.trip-sharing {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.trip-sharing h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.trip-sharing p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.trip-sharing label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.trip-sharing__link {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.trip-sharing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.trip-sharing__message {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .trip-sharing__actions > .btn {
+    flex: 1 1 auto;
+  }
+}
+/* Dark mode contrast for sharing controls */
+:root[data-theme="dark"] .trip-sharing h2 {
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .trip-sharing .btn--secondary {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+:root[data-theme="dark"] .trip-sharing .btn--secondary:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .trip-sharing__link {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}

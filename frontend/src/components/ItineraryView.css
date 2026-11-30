@@ -70,7 +70,7 @@
 }
 
 .itinerary__day-num {
-  color: var(--color-accent-strong);
+  color: var(--color-link);
   margin-right: var(--space-2);
 }
 
@@ -85,7 +85,7 @@
 .activity__time {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .activity__body {
@@ -132,7 +132,7 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--text-xs);
   font-weight: 600;
   text-transform: capitalize;
@@ -176,7 +176,7 @@
 
 .itinerary__night .icon {
   flex-shrink: 0;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .itinerary__night-label {
@@ -197,7 +197,7 @@
   padding: 2px var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-size: var(--text-xs);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -221,4 +221,47 @@
   border-radius: var(--radius-sm);
   background: var(--color-error-soft);
   color: var(--color-error);
+}
+/* A16: Activity swap button */
+.btn.activity__swap {
+  width: fit-content;
+  min-width: 100px;
+  max-width: 100%;
+  justify-self: start;
+  align-self: flex-start;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+
+.btn.activity__swap:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: #fff;
+}
+/* Dark-mode itinerary readability */
+:root[data-theme="dark"] .itinerary__day-title,
+:root[data-theme="dark"] .activity__name,
+:root[data-theme="dark"] .activity__time,
+:root[data-theme="dark"] .activity__category,
+:root[data-theme="dark"] .itinerary__move li,
+:root[data-theme="dark"] .itinerary__night .icon {
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .itinerary__day-num {
+  color: var(--color-amber);
+}
+
+:root[data-theme="dark"] .btn.activity__swap {
+  background: #a5b4fc;
+  color: #171b35;
+  border-color: #a5b4fc;
+}
+
+:root[data-theme="dark"] .btn.activity__swap:hover:not(:disabled) {
+  background: #c7d2fe;
+  color: #171b35;
+  border-color: #c7d2fe;
 }

@@ -79,6 +79,7 @@ function mockLoad(
   names = [],
 ) {
   api.get.mockImplementation((path) => {
+    if (path.endsWith('/plan/alternative')) return Promise.resolve(null);
     if (path.endsWith('/plan')) return Promise.resolve(plan);
     if (path.endsWith('/budget')) return Promise.resolve(budget);
     if (path.endsWith('/lodging')) return Promise.resolve(lodging.overview);
@@ -142,6 +143,7 @@ describe('Trip page skeleton loading', () => {
     let finishPlan;
 
     api.get.mockImplementation((path) => {
+      if (path.endsWith('/plan/alternative')) return Promise.resolve(null);
       if (path.endsWith('/plan')) {
         return new Promise((resolve) => {
           finishPlan = resolve;
@@ -180,7 +182,7 @@ describe('Trip page plan', () => {
     expect(await screen.findByText('Art Institute of Chicago')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/trips/7/plan');
     expect(screen.queryByRole('button', { name: /generate ai itinerary/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /regenerate/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
@@ -196,28 +198,111 @@ describe('Trip page plan', () => {
     expect(screen.queryByRole('button', { name: /generate ai itinerary/i })).not.toBeInTheDocument();
   });
 
-  it('asks before regenerating and replaces the plan only when confirmed', async () => {
+    it('generates an alternative without replacing the original plan', async () => {
     mockLoad(savedPlan('Art Institute of Chicago'));
-    api.post.mockResolvedValue(savedPlan('Field Museum'));
+
+    api.post.mockResolvedValue({
+      id: 1,
+      itinerary: savedPlan('Field Museum'),
+    });
+
     renderTrip();
 
-    const regenerate = await screen.findByRole('button', { name: /regenerate/i });
-    await userEvent.click(regenerate);
-    expect(screen.getByText(/replaces your current plan/i)).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /generate alternative/i,
+      }),
+    );
 
-    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
-    expect(screen.queryByText(/replaces your current plan/i)).not.toBeInTheDocument();
-    expect(regenerate).toHaveFocus();
-    expect(api.post).not.toHaveBeenCalled();
+    expect(api.post).toHaveBeenCalledWith('/trips/7/plan/alternative');
 
-    await userEvent.click(regenerate);
-    await userEvent.click(screen.getByRole('button', { name: /replace my plan/i }));
+    expect(await screen.findByText(/Field Museum/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Art Institute of Chicago').length).toBeGreaterThan(0);
 
-    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
-    expect(screen.queryByText('Art Institute of Chicago')).not.toBeInTheDocument();
-    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', {
+      name: /keep original/i,
+    })).toBeInTheDocument();
+
+    expect(screen.getByRole('button', {
+      name: /use alternative/i,
+    })).toBeInTheDocument();
   });
 
+    it('accepts the alternative and replaces the original plan', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+
+    api.post
+      .mockResolvedValueOnce({
+        id: 1,
+        itinerary: savedPlan('Field Museum'),
+      })
+      .mockResolvedValueOnce(savedPlan('Field Museum'));
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /generate alternative/i,
+      }),
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /use alternative/i,
+      }),
+    );
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/trips/7/plan/alternative/1/accept',
+    );
+
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+
+    expect(screen.queryByText(/Art Institute of Chicago/i))
+      .not.toBeInTheDocument();
+
+    expect(screen.queryByText('Compare your itineraries'))
+      .not.toBeInTheDocument();
+  });
+    it('keeps the original plan when the alternative is rejected', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+
+    api.post.mockResolvedValue({
+      id: 1,
+      itinerary: savedPlan('Field Museum'),
+    });
+
+    api.delete.mockResolvedValue(undefined);
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /generate alternative/i,
+      }),
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /keep original/i,
+      }),
+    );
+
+    expect(api.delete).toHaveBeenCalledWith(
+      '/trips/7/plan/alternative/1',
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Field Museum/i))
+        .not.toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Art Institute of Chicago'))
+      .toBeInTheDocument();
+
+    expect(screen.queryByText('Compare your itineraries'))
+      .not.toBeInTheDocument();
+  });
   it('starts generating straight away when arriving from New Trip', async () => {
     mockLoad(null);
     api.post.mockResolvedValue(savedPlan('Art Institute of Chicago'));
@@ -256,6 +341,26 @@ describe('Trip page plan', () => {
     expect(screen.queryByRole('button', { name: /generate ai itinerary/i })).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
+
+    it('prints the itinerary when the Print / Save as PDF button is clicked', async () => {
+    const user = userEvent.setup();
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    renderTrip();
+
+    await screen.findByText('Art Institute of Chicago');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Print / Save as PDF' })
+    );
+
+    expect(printSpy).toHaveBeenCalledOnce();
+
+    printSpy.mockRestore();
+  });
+
+
 });
 
 describe('Trip page tabs', () => {
@@ -272,7 +377,8 @@ describe('Trip page tabs', () => {
     mockLoad(savedPlan('Art Institute of Chicago')); // its plan alone is $32; the budget is $442.50
     renderTrip();
 
-    expect(await screen.findByText('plan $97 + lodging $300 + your other costs $45.50')).toBeInTheDocument();
+    expect(await screen.findByText('$442.50')).toBeInTheDocument();
+expect(screen.queryByText('plan $97 + lodging $300 + your other costs $45.50')).not.toBeInTheDocument();
     expect(screen.getByText('Estimated total').nextElementSibling).toHaveTextContent('$442.50');
     expect(api.get).toHaveBeenCalledWith('/trips/7/budget'); // the same numbers as the Budget tab
   });
@@ -308,43 +414,53 @@ describe('Trip page tabs', () => {
     expect(screen.getByTestId('search')).toBeEmptyDOMElement();
   });
 
-  it('moves between tabs with the arrow keys, Home and End', async () => {
-    mockLoad(savedPlan('Art Institute of Chicago'));
-    renderTrip();
-    const itinerary = await screen.findByRole('tab', { name: 'Itinerary' });
-    const budget = screen.getByRole('tab', { name: 'Budget' });
-    const stay = screen.getByRole('tab', { name: 'Stay' });
-    const map = screen.getByRole('tab', { name: 'Map' });
-    const weather = screen.getByRole('tab', { name: 'Weather' });
+   it('moves between tabs with the arrow keys, Home and End', async () => {
+  mockLoad(savedPlan('Art Institute of Chicago'));
+  renderTrip();
 
-    // Only the selected tab is in the Tab order.
-    expect(itinerary).toHaveAttribute('tabindex', '0');
-    expect(budget).toHaveAttribute('tabindex', '-1');
-    expect(stay).toHaveAttribute('tabindex', '-1');
-    expect(map).toHaveAttribute('tabindex', '-1');
+  const itinerary = await screen.findByRole('tab', { name: 'Itinerary' });
+  const budget = screen.getByRole('tab', { name: 'Budget' });
+  const stay = screen.getByRole('tab', { name: 'Stay' });
+  const map = screen.getByRole('tab', { name: 'Map' });
+  const weather = screen.getByRole('tab', { name: 'Weather' });
+  const packing = screen.getByRole('tab', { name: 'Packing List' });
 
-    itinerary.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(budget).toHaveFocus();
-    expect(budget).toHaveAttribute('aria-selected', 'true');
-    expect(budget).toHaveAttribute('tabindex', '0');
+  // Only the selected tab is in the Tab order.
+  expect(itinerary).toHaveAttribute('tabindex', '0');
+  expect(budget).toHaveAttribute('tabindex', '-1');
+  expect(stay).toHaveAttribute('tabindex', '-1');
+  expect(map).toHaveAttribute('tabindex', '-1');
+  expect(weather).toHaveAttribute('tabindex', '-1');
+  expect(packing).toHaveAttribute('tabindex', '-1');
 
-    await userEvent.keyboard('{ArrowRight}');
-    expect(stay).toHaveFocus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(map).toHaveFocus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(weather).toHaveFocus();
-    await userEvent.keyboard('{ArrowRight}'); // wraps around
-    expect(itinerary).toHaveFocus();
+  itinerary.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(budget).toHaveFocus();
 
-    await userEvent.keyboard('{End}');
-    expect(weather).toHaveFocus();
-    await userEvent.keyboard('{Home}');
-    expect(itinerary).toHaveFocus();
-    await userEvent.keyboard('{ArrowLeft}'); // wraps the other way
-    expect(weather).toHaveFocus();
-  });
+  await userEvent.keyboard('{ArrowRight}');
+  expect(stay).toHaveFocus();
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(map).toHaveFocus();
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(weather).toHaveFocus();
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(packing).toHaveFocus();
+
+  await userEvent.keyboard('{ArrowRight}'); // wraps around
+  expect(itinerary).toHaveFocus();
+
+  await userEvent.keyboard('{End}');
+  expect(packing).toHaveFocus();
+
+  await userEvent.keyboard('{Home}');
+  expect(itinerary).toHaveFocus();
+
+  await userEvent.keyboard('{ArrowLeft}'); // wraps the other way
+  expect(packing).toHaveFocus();
+});
 
   it('opens the Budget tab from ?tab=budget', async () => {
     mockLoad(savedPlan('Art Institute of Chicago'));
@@ -494,7 +610,7 @@ describe('Trip page tabs', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Itinerary' }));
     expect(screen.getByText('Art Institute of Chicago')).toBeVisible();
-    expect(screen.getByRole('button', { name: /regenerate/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeInTheDocument();
   });
 
   it('ignores an unknown ?tab= and opens the Itinerary tab', async () => {
@@ -595,5 +711,307 @@ describe("Hotel names on the Itinerary", () => {
 
     expect(await screen.findByText('Hotel names: Google Maps')).toBeInTheDocument();
     expect(nameRequests()).toHaveLength(2);
+  });
+});
+describe('A16 Activity Swap', () => {
+  it('shows a swap button for each activity', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago', 'Lakefront Walk'));
+    renderTrip();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeInTheDocument();
+  });
+
+  it('replaces only the selected activity', async () => {
+    const original = savedPlan(
+      'Art Institute of Chicago',
+      'Lakefront Walk',
+    );
+    const updated = structuredClone(original);
+    updated.days[0].activities[0].name = 'Field Museum';
+
+    mockLoad(original);
+    api.post.mockResolvedValue(updated);
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/trips/7/plan/activities/1/swap',
+    );
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+    expect(screen.getByText('Lakefront Walk')).toBeInTheDocument();
+    expect(screen.queryByText('Art Institute of Chicago'))
+      .not.toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the budget after a successful swap', async () => {
+    const original = savedPlan('Art Institute of Chicago');
+    const updated = savedPlan('Field Museum');
+    updated.days[0].activities[0].estimated_cost = 50;
+    updated.total_estimated_cost = 50;
+
+    mockLoad(original);
+
+    const loadNormally = api.get.getMockImplementation();
+    let swapped = false;
+
+    api.get.mockImplementation((path) => {
+      if (path.endsWith('/budget') && swapped) {
+        return Promise.resolve({
+          ...budgetResponse(),
+          total: 460.50,
+          breakdown: {
+            plan: 115,
+            lodging: 300,
+            other: 45.50,
+          },
+        });
+      }
+      return loadNormally(path);
+    });
+
+    api.post.mockImplementation(async () => {
+      swapped = true;
+      return updated;
+    });
+
+    renderTrip();
+
+    await waitFor(() =>
+      expect(screen.getByText('Estimated total').nextElementSibling)
+        .toHaveTextContent('$442.50'),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText('Estimated total').nextElementSibling)
+        .toHaveTextContent('$460.50'),
+    );
+  });
+
+  it('disables other swaps and regeneration while swapping', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago', 'Lakefront Walk'));
+
+    let finishSwap;
+    api.post.mockImplementation(
+      () => new Promise((resolve) => {
+        finishSwap = resolve;
+      }),
+    );
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByRole('button', { name: /generate alternative/i }),
+    ).toBeDisabled();
+
+    finishSwap(savedPlan('Field Museum', 'Lakefront Walk'));
+
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: 'Swap Lakefront Walk' }),
+    ).toBeEnabled();
+  });
+
+  it('preserves the original itinerary when a swap fails', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+
+    api.post.mockRejectedValue(
+      new ApiError('Activity swap unavailable. Please retry.', 503),
+    );
+
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Activity swap unavailable. Please retry.');
+
+    expect(screen.getByText('Art Institute of Chicago'))
+      .toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    ).toBeEnabled();
+  });
+
+  it('shows the replacement activity on the map', async () => {
+    vi.stubEnv('VITE_GOOGLE_MAPS_KEY', 'test-browser-key');
+
+    const original = locatedPlan();
+    const updated = structuredClone(original);
+
+    Object.assign(updated.days[0].activities[0], {
+      name: 'Field Museum',
+      location: '1400 S Lake Shore Drive',
+      latitude: 41.8663,
+      longitude: -87.6170,
+    });
+
+    mockLoad(original);
+    api.post.mockResolvedValue(updated);
+    renderTrip();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Swap Art Institute of Chicago',
+      }),
+    );
+
+    await screen.findByText('Field Museum');
+
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'Map' }),
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Marker 1. Field Museum',
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Marker 1. Art Institute of Chicago',
+      }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('Trip calendar export (A19)', () => {
+  it('shows the calendar button when a saved itinerary exists', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    renderTrip();
+
+    expect(
+      await screen.findByRole('button', { name: /add to calendar/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the calendar button when there is no itinerary', async () => {
+    mockLoad(null);
+    renderTrip();
+
+    await screen.findByRole('button', { name: /generate ai itinerary/i });
+
+    expect(
+      screen.queryByRole('button', { name: /add to calendar/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('downloads an ICS calendar file when the button is clicked', async () => {
+    const createObjectURL = vi.fn(() => 'blob:calendar-test');
+    const revokeObjectURL = vi.fn();
+
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    });
+
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function () {
+        expect(this.download).toBe('wanderwise-chicago-il.ics');
+        expect(this.href).toBe('blob:calendar-test');
+      });
+
+    try {
+      mockLoad(savedPlan('Art Institute of Chicago'));
+      renderTrip();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: /add to calendar/i }),
+      );
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(createObjectURL.mock.calls[0][0].type)
+        .toBe('text/calendar;charset=utf-8');
+      expect(click).toHaveBeenCalledTimes(1);
+
+      await waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:calendar-test');
+      }, { timeout: 2000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('Trip page chat panel', () => {
+  it('shows the chat panel only when the trip has a plan', async () => {
+    mockLoad(null);
+    renderTrip();
+
+    expect(await screen.findByRole('button', { name: /generate ai itinerary/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Change your plan with AI' })).not.toBeInTheDocument();
+  });
+
+  it('updates the days from a chat reply without reloading the page', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    api.post.mockResolvedValue(savedPlan('Art Institute of Chicago', 'Field Museum'));
+    renderTrip();
+
+    expect(await screen.findByRole('heading', { name: 'Change your plan with AI' })).toBeInTheDocument();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/trips/7/budget'));
+    const budgetCalls = () => api.get.mock.calls.filter(([path]) => path === '/trips/7/budget').length;
+    const before = budgetCalls();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'add the Field Museum{Enter}');
+
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+    expect(screen.getByRole('log')).toHaveTextContent('I added 1 stop');
+    expect(api.post).toHaveBeenCalledWith('/trips/7/plan/refine', { message: 'add the Field Museum' });
+    expect(api.get.mock.calls.filter(([path]) => path === '/trips/7/plan')).toHaveLength(1); // no reload
+    await waitFor(() => expect(budgetCalls()).toBeGreaterThan(before)); // the total is asked for again
+  });
+
+  it('turns off Regenerate while the chat is changing the plan', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    let finish;
+    api.post.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderTrip();
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'make it relaxed{Enter}');
+
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeDisabled();
+
+    finish(savedPlan('Art Institute of Chicago', 'Lincoln Park'));
+
+    expect(await screen.findByText('Lincoln Park')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeEnabled();
   });
 });

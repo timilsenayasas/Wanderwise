@@ -5,6 +5,8 @@ A travel planning web app that tells you everything you need to know about getti
 Capstone project — CSCE 4901 CAPSTONE 1, Sec 002
 Instructor: David Keathly
 
+**Live app:** https://wanderwise-pq17.onrender.com (free hosting: the first visit after 15 idle minutes takes about a minute to wake up)
+
 ---
 
 ## The Problem
@@ -148,7 +150,7 @@ In [Google Cloud Console](https://console.cloud.google.com/), use the **same pro
 
 1. **Turn on the APIs:** APIs & Services → Library → enable **Maps JavaScript API**, **Geocoding API** and **Places API (New)**. (Not the legacy "Places API": we use the new one.)
 2. **Browser key** (shows the map): APIs & Services → Credentials → Create credentials → API key, then edit it:
-   - Application restrictions: **Websites** → add `http://localhost:5173/*` (and the live URL once we have one).
+   - Application restrictions: **Websites** → add `http://localhost:5173/*` and `https://wanderwise-pq17.onrender.com/*`.
    - API restrictions: **Restrict key** → **Maps JavaScript API** only.
    - Put it in `frontend/.env` as `VITE_GOOGLE_MAPS_KEY=...`
 3. **Server key** (turns each activity's location into coordinates when a plan is saved, and finds hotels for the Stay tab): create a second API key.
@@ -232,6 +234,32 @@ Each stay gets its own hotel suggestions from Places API (New) Text Search ("hot
 
   Reopening a section doesn't search again; only Refresh does. Set a requests-per-day quota on Places API (New) as in step 5.
 - **Google's rules:** only place IDs are stored, plus coordinates for at most 30 days (a pin's are refreshed when it's shown; any older than that are cleared at startup and on every pin request). Names, ratings, addresses and photos are fetched fresh and never saved. The list shows "Google Maps" attribution, and every photo credits its author and links to the place on Google Maps.
+
+### Gemini Model Fallback (F6)
+
+WanderWise automatically attempts backup Gemini models when
+a model is busy (HTTP 503) or no longer available (HTTP 404).
+
+Models are attempted in the following order:
+
+1. gemini-3.5-flash-lite
+2. gemini-3.8-flash
+3. gemini-flash-latest
+4. gemini-3.5-flash
+
+The fallback mechanism is shared by itinerary generation,
+itinerary refinement, and hotel price estimation.
+
+Other API errors do not trigger model fallback. If all models
+are busy, itinerary services return a retryable error message.
+Hotel suggestions remain available without estimated prices.
+
+Automated tests simulate model failures without making live
+Gemini API requests.
+
+#### Changing the plan with AI
+
+- **Chat panel (A7):** on a trip's Itinerary tab, "Change your plan with AI" sends a request like "make day 2 more relaxed" to `POST /api/trips/{id}/plan/refine` (uses `LLM_API_KEY`), then updates the days, budget and map right away. The conversation isn't saved.
 
 ### Troubleshooting
 
