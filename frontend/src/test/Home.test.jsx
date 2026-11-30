@@ -38,8 +38,10 @@ function actionLinks() {
   const section = screen.getByRole('region', { name: 'What you can do' });
   return {
     plan: within(section).getByRole('link', { name: /plan a trip/i }),
+    chat: within(section).getByRole('link', { name: /ai travel chat/i }),
     budget: within(section).getByRole('link', { name: /see your budget/i }),
     map: within(section).getByRole('link', { name: /see it on a map/i }),
+    weather: within(section).getByRole('link', { name: /weather/i }),
   };
 }
 
@@ -48,26 +50,30 @@ beforeEach(() => {
 });
 
 describe('Home', () => {
-  it('opens the newest trip’s budget and map tabs', async () => {
+  it('opens the newest trip for chat, and its budget, map and weather tabs', async () => {
     api.get.mockResolvedValue([TRIP, { ...TRIP, id: 3, destination: 'Austin, TX' }]);
     renderHome();
 
     expect(await screen.findByRole('heading', { name: 'New York, NY' })).toBeInTheDocument();
     const links = actionLinks();
     expect(links.plan).toHaveAttribute('href', '/trips/new');
+    expect(links.chat).toHaveAttribute('href', '/trips/7');
     expect(links.budget).toHaveAttribute('href', '/trips/7?tab=budget');
     expect(links.map).toHaveAttribute('href', '/trips/7?tab=map');
+    expect(links.weather).toHaveAttribute('href', '/trips/7?tab=weather');
   });
 
-  it('sends budget and map to My Trips when there are no trips', async () => {
+  it('sends chat, budget, map and weather to My Trips when there are no trips', async () => {
     api.get.mockResolvedValue([]);
     renderHome();
 
     expect(await screen.findByText(/no saved trips yet/i)).toBeInTheDocument();
     const links = actionLinks();
     expect(links.plan).toHaveAttribute('href', '/trips/new');
+    expect(links.chat).toHaveAttribute('href', '/trips');
     expect(links.budget).toHaveAttribute('href', '/trips');
     expect(links.map).toHaveAttribute('href', '/trips');
+    expect(links.weather).toHaveAttribute('href', '/trips');
   });
 
   it('shows trip dates and budget, and caps interest tags at three', async () => {
@@ -81,16 +87,12 @@ describe('Home', () => {
     expect(tags.map((tag) => tag.textContent)).toEqual(['food', 'museums', 'parks', '+2 more']);
   });
 
-  it('lists only unbuilt features under Coming soon', async () => {
+  it('hides Coming soon when every feature is built', async () => {
     api.get.mockResolvedValue([]);
     renderHome();
 
-    const soon = screen.getByRole('region', { name: 'Coming soon' });
-    expect(within(soon).getByRole('heading', { name: 'AI travel chat' })).toBeInTheDocument();
-    expect(within(soon).getByRole('heading', { name: 'Weather' })).toBeInTheDocument();
-    expect(within(soon).queryByText(/budget/i)).not.toBeInTheDocument();
-    expect(within(soon).queryByText(/map/i)).not.toBeInTheDocument();
-    expect(within(soon).queryAllByRole('link')).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Coming soon' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
     await screen.findByText(/no saved trips yet/i); // let the trips request settle
   });
 });

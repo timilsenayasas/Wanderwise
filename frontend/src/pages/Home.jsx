@@ -12,23 +12,22 @@ import './MyTrips.css';
 import './Home.css';
 
 /**
- * Built features. Budget and map open that tab on the newest trip, or My Trips
- * when there isn't one yet (or trips are still loading).
+ * Built features. Chat, budget, map and weather open the newest trip (on that tab),
+ * or My Trips when there isn't one yet (or trips are still loading).
  */
 function actions(latestTrip) {
-  const tripTab = (tab) => (latestTrip ? `/trips/${latestTrip.id}?tab=${tab}` : '/trips');
+  const tripTab = (tab) => (latestTrip ? `/trips/${latestTrip.id}${tab ? `?tab=${tab}` : ''}` : '/trips');
   return [
     { icon: 'plane', title: 'Plan a trip', text: 'Pick a place, dates and budget.', to: '/trips/new' },
+    { icon: 'chat', title: 'AI travel chat', text: 'Ask for changes in plain English.', to: tripTab() },
     { icon: 'wallet', title: 'See your budget', text: 'Every cost, tallied against your budget.', to: tripTab('budget') },
     { icon: 'map', title: 'See it on a map', text: 'Every stop, pinned in order.', to: tripTab('map') },
+    { icon: 'sun', title: 'Weather', text: 'Forecasts for each day of your trip.', to: tripTab('weather') },
   ];
 }
 
-/** Features still being built. Move one into actions() when it ships. */
-const UPCOMING = [
-  { icon: 'chat', title: 'AI travel chat', text: 'Ask for changes in plain English.' },
-  { icon: 'sun', title: 'Weather', text: 'Forecasts for each day of your trip.' },
-];
+/** Features still being built. Move one into actions() when it ships; the section hides when empty. */
+const UPCOMING = [];
 
 function greeting() {
   const h = new Date().getHours();
@@ -143,27 +142,29 @@ export default function Home() {
         </ul>
       </section>
 
-      <section className="home__section" aria-labelledby="soon-title">
-        <div className="home__section-head">
-          <h2 id="soon-title">Coming soon</h2>
-        </div>
-        <ul className="soon-grid">
-          {UPCOMING.map((f) => (
-            <li key={f.title}>
-              <Card tone="sand" padding="sm" className="soon-card">
-                <span className="soon-card__icon" aria-hidden="true">
-                  <Icon name={f.icon} size={22} />
-                </span>
-                <div>
-                  <h3 className="soon-card__title">{f.title}</h3>
-                  <p className="soon-card__text">{f.text}</p>
-                  <span className="badge">Coming soon</span>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {UPCOMING.length > 0 && (
+        <section className="home__section" aria-labelledby="soon-title">
+          <div className="home__section-head">
+            <h2 id="soon-title">Coming soon</h2>
+          </div>
+          <ul className="soon-grid">
+            {UPCOMING.map((f) => (
+              <li key={f.title}>
+                <Card tone="sand" padding="sm" className="soon-card">
+                  <span className="soon-card__icon" aria-hidden="true">
+                    <Icon name={f.icon} size={22} />
+                  </span>
+                  <div>
+                    <h3 className="soon-card__title">{f.title}</h3>
+                    <p className="soon-card__text">{f.text}</p>
+                    <span className="badge">Coming soon</span>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
