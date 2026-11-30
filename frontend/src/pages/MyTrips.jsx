@@ -8,6 +8,7 @@ import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import Skeleton from '../components/Skeleton';
+import DestinationPhoto from '../components/DestinationPhoto';
 import { useToast } from '../components/Toast';
 import { formatBudget, formatDateRange, tripLength } from '../lib/format';
 import './MyTrips.css';
@@ -30,6 +31,8 @@ export function TripCard({
 
   return (
     <Card as="article" padding="md" interactive className="trip-card">
+      <DestinationPhoto destination={trip.destination} variant="card" />
+
       <p className="trip-card__from">From {trip.origin}</p>
 
       <h3 className="trip-card__title">
