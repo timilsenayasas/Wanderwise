@@ -830,7 +830,7 @@ describe('A16 Activity Swap', () => {
     ).toBeDisabled();
 
     expect(
-      screen.getByRole('button', { name: /regenerate/i }),
+      screen.getByRole('button', { name: /generate alternative/i }),
     ).toBeDisabled();
 
     finishSwap(savedPlan('Field Museum', 'Lakefront Walk'));
@@ -910,6 +910,8 @@ describe('A16 Activity Swap', () => {
         name: 'Marker 1. Art Institute of Chicago',
       }),
     ).not.toBeInTheDocument();
+  });
+});
 
 describe('Trip calendar export (A19)', () => {
   it('shows the calendar button when a saved itinerary exists', async () => {
@@ -966,6 +968,8 @@ describe('Trip calendar export (A19)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
 
 describe('Trip page chat panel', () => {
   it('shows the chat panel only when the trip has a plan', async () => {
@@ -1003,11 +1007,11 @@ describe('Trip page chat panel', () => {
 
     await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'make it relaxed{Enter}');
 
-    expect(screen.getByRole('button', { name: /regenerate/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeDisabled();
 
     finish(savedPlan('Art Institute of Chicago', 'Lincoln Park'));
 
     expect(await screen.findByText('Lincoln Park')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /regenerate/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /generate alternative/i })).toBeEnabled();
   });
 });
