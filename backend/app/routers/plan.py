@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.database import DbSession
 from app.models import PlanAlternative, Trip
-from app.plans import has_plan, load_plan, save_plan
+from app.plans import has_plan, load_plan, restore_previous_plan, save_plan
 from app.routers.trips import get_own_trip
 from app.schemas import ItineraryResponse, RefinePlanIn, SavedPlanOut, TripPlanRequest
 from app.security import CurrentUser
@@ -294,10 +294,38 @@ def refine_plan(
     )
 
     save_plan(trip, updated_itinerary, db, coordinates)
+    # After save_plan, which clears it: keep the plan as it was for undo (A14).
+    trip.previous_plan_json = current_itinerary.model_dump_json()
     clear_alternatives(trip_id, db)
     db.commit()
 
     return load_plan(trip, db)
+
+
+# --- A14: Undo the last chat change ---------------------------------------
+
+@router.post("/{trip_id}/plan/undo", response_model=SavedPlanOut)
+def undo_last_change(
+    trip_id: int,
+    user: CurrentUser,
+    db: DbSession,
+) -> SavedPlanOut:
+    """Put back the plan from before the last chat change. No AI or Google call."""
+    trip = get_own_trip(trip_id, user, db)
+
+    if not has_plan(trip, db) or not restore_previous_plan(trip, db):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Nothing to undo.",
+        )
+
+    # An open comparison was made against the changed plan.
+    clear_alternatives(trip_id, db)
+    db.commit()
+
+    return load_plan(trip, db)
+
+
 # --- A16: Swap an individual activity -------------------------------------
 
 from sqlalchemy import delete, select
@@ -433,6 +461,7 @@ def swap_plan_activity(
     )
 
     db.add_all(build_cost_items(trip, updated_itinerary))
+    trip.previous_plan_json = None  # a swap is a new change, so the old copy can't be undone (A14)
     db.commit()
 
     return load_plan(trip, db)

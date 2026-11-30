@@ -140,8 +140,10 @@ def save_plan(
     """Replace the trip's saved plan with this itinerary. The caller commits.
 
     `coordinates` maps location text to (latitude, longitude), from geocoding.locate_activities().
+    Any full replacement drops the undo copy; the chat sets it again afterwards (A14).
     """
     clear_plan(trip, db)
+    trip.previous_plan_json = None
     coordinates = coordinates or {}
 
     for number, day in enumerate(itinerary.days, start=1):
@@ -157,6 +159,25 @@ def save_plan(
         db.add_all(_activity_row(trip_day, activity, coordinates) for activity in day.activities)
 
     db.add_all(build_cost_items(trip, itinerary))
+
+
+def restore_previous_plan(trip: Trip, db: Session) -> bool:
+    """A14: put back the plan from before the last chat change. False when there is nothing to undo.
+
+    No AI or geocoding call: the copy already has each activity's coordinates. The caller commits.
+    """
+    if not trip.previous_plan_json:
+        return False
+
+    itinerary = ItineraryResponse.model_validate_json(trip.previous_plan_json)
+    coordinates = {
+        activity.location.strip(): (activity.latitude, activity.longitude)
+        for day in itinerary.days
+        for activity in day.activities
+        if activity.latitude is not None and activity.longitude is not None
+    }
+    save_plan(trip, itinerary, db, coordinates)  # also clears the copy
+    return True
 
 
 # --- Loading --------------------------------------------------------------
@@ -215,4 +236,5 @@ def load_plan(trip: Trip, db: Session) -> SavedPlanOut | None:
             for day in days
         ],
         cost_items=[CostItemOut.model_validate(item) for item in cost_items],
+        can_undo=bool(trip.previous_plan_json),
     )
