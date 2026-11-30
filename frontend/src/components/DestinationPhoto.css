@@ -50,6 +50,19 @@
     border-top-left-radius: 8px;
 }
 
+.destination-photo__credit a {
+    color: #ffffff;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* White ring, so it shows on the dark credit background in both themes. */
+.destination-photo__credit a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
 @media (max-width: 600px) {
     .destination-photo--card {
         height: 150px;

@@ -1,12 +1,12 @@
 
-"""B3: Cached destination photos from Pexels."""
+"""B3: Cached destination photos from Unsplash."""
 
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from app.database import DbSession
 from app.models import DestinationPhoto
-from app.services.pexels import search_destination_photo
+from app.services.unsplash import search_destination_photo
 
 router = APIRouter(prefix="/api/photos", tags=["photos"])
 
@@ -16,7 +16,7 @@ def get_destination_photo(
     db: DbSession,
     query: str = Query(min_length=1, max_length=120),
 ) -> dict:
-    """Return a cached destination photo or search Pexels once."""
+    """Return a cached destination photo or search Unsplash once."""
 
     destination = " ".join(query.split()).casefold()
 

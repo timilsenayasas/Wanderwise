@@ -168,25 +168,30 @@ Good to know:
 - Plans saved before the server key was set have no map locations. Regenerate the plan to add them.
 - Tests never call Google: `backend/tests/conftest.py` clears `MAPS_API_KEY` and fails any test that reaches Geocoding or Places, and the frontend tests mock the map and the API.
 
-#### Destination photos (Pexels)
+#### Destination photos (Unsplash)
 
-The backend uses the Pexels API to retrieve destination photos. Photos are
-cached in the `destination_photos` database table so repeated requests for
-the same destination do not consume additional Pexels API requests.
+The trip page banner and each card in My Trips show a photo of the destination from the Unsplash API. Photos are cached in the `destination_photos` table, so each destination is looked up once. Without a key (or if no photo is found) a gradient with the destination name shows instead.
 
 **Setup:**
 
-1. Create a Pexels API key at https://www.pexels.com/api/.
-2. Add the key to `backend/.env`:
+1. Get a free key at https://unsplash.com/developers: log in, **New Application**, accept the terms, then copy the **Access Key** (not the Secret Key).
+2. Add it to `backend/.env`:
 
    ```env
-   PEXELS_API_KEY=your_key_here
+   UNSPLASH_ACCESS_KEY=your_access_key_here
    ```
 
 3. Restart the backend.
 
-The key must remain on the backend. Never add it to the frontend or commit
-it to GitHub. `backend/.env.example` contains an empty placeholder.
+The key stays on the backend. Never put it in the frontend or commit it to GitHub. `backend/.env.example` has an empty placeholder.
+
+**Rate limit:** demo keys allow 50 requests an hour. Each new destination uses 2 (the search plus the download ping below) and is then cached, so viewing it again costs nothing.
+
+**How we follow the Unsplash API guidelines:**
+
+- **Hotlinking:** the image is shown straight from the URL Unsplash returns (`urls.regular`, 1080px wide), with its query string kept. We never download or re-host it.
+- **Credit:** every photo shows "Photo by *Name* on Unsplash". The name links to the photographer's Unsplash profile and "Unsplash" links to unsplash.com, both with `?utm_source=wanderwise&utm_medium=referral`, and open in a new tab.
+- **Download tracking:** when a photo is first picked for a destination, the backend sends one request to the photo's `download_location`. This happens once, when it's saved to the cache, not on every page view.
 
 **Endpoint:**
 
@@ -196,17 +201,11 @@ A successful response includes:
 
 - `photo_url`: URL of the destination image
 - `photographer`: Photographer's name
-- `photographer_url`: Link to the photographer's Pexels profile
+- `photographer_url`: Link to the photographer's Unsplash profile (with the UTM)
 
-The endpoint returns null photo fields with HTTP 200 if the API key is
-missing, no photo is found, or Pexels is unavailable.
+If the key is missing, no photo is found, the rate limit is reached or Unsplash returns an error, the endpoint returns null photo fields with HTTP 200 and the gradient shows. These misses aren't cached, so a later request tries again.
 
-**API availability:** Pexels has temporarily paused issuing new API keys.
-Until a key becomes available, the endpoint safely returns null photo fields.
-The backend integration is tested using mocked Pexels responses.
-
-**Testing:** Run `python -m pytest tests/test_photos.py -v` from `backend/`.
-Tests never make real Pexels API requests.
+**Testing:** Run `python -m pytest tests/test_photos.py -v` from `backend/`. Tests never call Unsplash: `backend/tests/conftest.py` clears `UNSPLASH_ACCESS_KEY` and fails any test that reaches the real API, and the photo tests use a fake response.
 
 #### Where to stay (Stay tab)
 
