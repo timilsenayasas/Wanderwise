@@ -47,7 +47,7 @@ function formatDuration(minutes) {
 /** "plan $1,240 + lodging $480 + your other costs $45.50", leaving out parts that are $0 (but never the plan). */
 
 
-export default function ItineraryView({ itinerary, tripId, budget, lodging, hotelNames, onShowStay, onSetNight }) {
+export default function ItineraryView({ itinerary, tripId, budget, lodging, hotelNames, onShowStay, onSetNight, onSwapActivity, swappingActivityId, swapDisabled }) {
   // Google requires attribution for Places content (here, hotel names) shown outside its map.
   const showsGoogleNames = Boolean(
     lodging?.stays.some(
@@ -126,6 +126,20 @@ export default function ItineraryView({ itinerary, tripId, budget, lodging, hote
                           {a.location} · {formatDuration(a.duration_minutes)}
                         </p>
                         <p className="activity__desc">{a.description}</p>
+                        {onSwapActivity && (
+  <Button
+    variant="secondary"
+    size="sm"
+    className="activity__swap"
+    aria-label={`Swap ${a.name}`}
+    disabled={swapDisabled || swappingActivityId != null}
+    loading={swappingActivityId === a.id}
+    loadingText="Swapping..."
+    onClick={() => onSwapActivity(a.id)}
+  >
+    Swap
+  </Button>
+)}
                         {a.travel_time_to_next_minutes > 0 && j < day.activities.length - 1 && (
                           <p className="activity__travel">{formatDuration(a.travel_time_to_next_minutes)} to next stop</p>
                         )}

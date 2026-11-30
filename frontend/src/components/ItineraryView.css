@@ -222,3 +222,46 @@
   background: var(--color-error-soft);
   color: var(--color-error);
 }
+/* A16: Activity swap button */
+.btn.activity__swap {
+  width: fit-content;
+  min-width: 100px;
+  max-width: 100%;
+  justify-self: start;
+  align-self: flex-start;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+
+.btn.activity__swap:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: #fff;
+}
+/* Dark-mode itinerary readability */
+:root[data-theme="dark"] .itinerary__day-title,
+:root[data-theme="dark"] .activity__name,
+:root[data-theme="dark"] .activity__time,
+:root[data-theme="dark"] .activity__category,
+:root[data-theme="dark"] .itinerary__move li,
+:root[data-theme="dark"] .itinerary__night .icon {
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .itinerary__day-num {
+  color: var(--color-amber);
+}
+
+:root[data-theme="dark"] .btn.activity__swap {
+  background: #a5b4fc;
+  color: #171b35;
+  border-color: #a5b4fc;
+}
+
+:root[data-theme="dark"] .btn.activity__swap:hover:not(:disabled) {
+  background: #c7d2fe;
+  color: #171b35;
+  border-color: #c7d2fe;
+}
