@@ -59,6 +59,10 @@ export default function Itinerary() {
   const [planError, setPlanError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [chatBusy, setChatBusy] = useState(false); // the chat panel is changing the plan (A7)
+  const [alternative, setAlternative] = useState(null);
+  const [alternativeBusy, setAlternativeBusy] = useState(false);
+  const [alternativeError, setAlternativeError] = useState('');
+  const [comparisonView, setComparisonView] = useState('original');
   // Stay searches Google (billed), so it mounts on first open and then stays, hidden, until the page closes.
   const [stayOpened, setStayOpened] = useState(tab === 'stay');
   if (tab === 'stay' && !stayOpened) setStayOpened(true);
@@ -186,17 +190,20 @@ export default function Itinerary() {
 
     setStatus('loading');
     setPlan(null);
-    setConfirming(false);
+    setAlternative(null);
+    setAlternativeError('');
 
     Promise.all([
       api.get(`/trips/${tripId}`),
       api.get(`/trips/${tripId}/plan`),
+      api.get(`/trips/${tripId}/plan/alternative`),
     ])
-      .then(([tripData, savedPlan]) => {
+      .then(([tripData, savedPlan, pendingAlternative]) => {
         if (cancelled) return;
 
         setTrip(tripData);
         setPlan(savedPlan);
+        setAlternative(pendingAlternative);
         setStatus('ready');
       })
       .catch((err) => {
@@ -209,8 +216,7 @@ export default function Itinerary() {
           setStatus('error');
         }
       });
-
-    return () => {
+          return () => {
       cancelled = true;
     };
   }, [tripId]);
@@ -251,10 +257,10 @@ export default function Itinerary() {
 async function generatePlan() {
     setPlanning(true);
     setPlanError('');
-    setConfirming(false);
 
     try {
       setPlan(await api.post(`/trips/${tripId}/plan`));
+      setAlternative(null);
     } catch (err) {
       setPlanError(
         err.message || 'Could not generate a plan. Please try again.',
@@ -305,9 +311,46 @@ async function generatePlan() {
 
   const showItinerary = () => showTab('itinerary');
 
-  function cancelRegenerate() {
-    setConfirming(false);
-    regenerateRef.current?.focus();
+  async function generateAlternative() {
+    setAlternativeBusy(true);
+    setAlternativeError('');
+    try {
+      const result = await api.post(`/trips/${tripId}/plan/alternative`);
+      setAlternative(result);
+    } catch (err) {
+      setAlternativeError(err.message || 'Could not generate an alternative.');
+    } finally {
+      setAlternativeBusy(false);
+    }
+  }
+
+  async function acceptAlternative() {
+    if (!alternative) return;
+    setAlternativeBusy(true);
+    setAlternativeError('');
+    try {
+      const saved = await api.post(`/trips/${tripId}/plan/alternative/${alternative.id}/accept`);
+      setPlan(saved);
+      setAlternative(null);
+    } catch (err) {
+      setAlternativeError(err.message || 'Could not save the alternative.');
+    } finally {
+      setAlternativeBusy(false);
+    }
+  }
+
+  async function rejectAlternative() {
+    if (!alternative) return;
+    setAlternativeBusy(true);
+    setAlternativeError('');
+    try {
+      await api.delete(`/trips/${tripId}/plan/alternative/${alternative.id}`);
+      setAlternative(null);
+    } catch (err) {
+      setAlternativeError(err.message || 'Could not discard the alternative.');
+    } finally {
+      setAlternativeBusy(false);
+    }
   }
 
   // Skeleton loading screen.
@@ -348,7 +391,7 @@ async function generatePlan() {
             </Card>
           ))}
         </div>
-      </div>
+              </div>
     );
   }
 
@@ -527,16 +570,12 @@ async function generatePlan() {
                     ref={regenerateRef}
                     variant="secondary"
                     size="sm"
-                    onClick={() =>
-                      setConfirming((open) => !open)
-                    }
-                    loading={planning}
-                    loadingText="Regenerating…"
-                    disabled={swappingActivityId !== null || chatBusy}
-                    aria-expanded={confirming}
-                    aria-controls="regenerate-confirm"
+                    onClick={generateAlternative}
+                    loading={alternativeBusy}
+                    loadingText="Generating alternative…"
+                    disabled={alternativeBusy || swappingActivityId !== null || chatBusy}
                   >
-                    Regenerate
+                    {alternative ? 'Try another alternative' : 'Generate alternative'}
                   </Button>
                 </div>
               </div>
@@ -545,37 +584,103 @@ async function generatePlan() {
                 tripId={trip.id}
                 plan={plan}
                 onPlanUpdated={setPlan}
-                disabled={planning}
+                disabled={planning || alternativeBusy || swappingActivityId !== null}
                 onBusyChange={setChatBusy}
               />
 
-              {confirming && (
-                <Card
-                  id="regenerate-confirm"
-                  padding="md"
-                  className="trip-page__confirm"
-                >
-                  <p>
-                    This replaces your current plan with a new one.
-                    The current plan can&apos;t be brought back.
+              {alternativeError && (
+                <p className="trip-page__alert" role="alert">{alternativeError}</p>
+              )}
+
+              {alternative && (
+                <Card padding="lg" className="trip-page__confirm">
+                  <h3>Compare your itineraries</h3>
+                                    <p className="text-muted">
+                    Your original plan is still saved. Review both options before choosing.
                   </p>
 
-                  <div className="trip-page__actions">
+                  <div className="trip-page__comparison-switch">
                     <Button
-                      variant="accent"
+                      variant={comparisonView === 'original' ? 'primary' : 'secondary'}
                       size="sm"
-                      onClick={generatePlan}
-                      disabled={chatBusy}
+                      onClick={() => setComparisonView('original')}
+                      aria-pressed={comparisonView === 'original'}
                     >
-                      Replace my plan
+                      Original plan
+                    </Button>
+                    <Button
+                      variant={comparisonView === 'alternative' ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() => setComparisonView('alternative')}
+                      aria-pressed={comparisonView === 'alternative'}
+                    >
+                      Alternative plan
+                    </Button>
+                  </div>
+
+                  <div className="trip-page__comparison-grid">
+                    {[
+                      { label: 'Original plan', itinerary: plan },
+                      { label: 'Alternative plan', itinerary: alternative.itinerary },
+                    ].map(({ label, itinerary }) => (
+                      <div
+                        key={label}
+                        className={`trip-page__comparison-card ${comparisonView === (label === 'Original plan' ? 'original' : 'alternative') ? 'trip-page__comparison-card--active' : ''}`}
+                      >
+                        <h4>{label}</h4>
+                        <p>
+                          <strong>Estimated plan cost: </strong>
+                          {new Intl.NumberFormat('en-US', {
+                            style: 'currency',
+                            currency: itinerary.currency || 'USD',
+                          }).format(itinerary.total_estimated_cost ?? 0)}
+                        </p>
+
+                        {itinerary.days.map((day, index) => (
+                          <div
+                            key={`${day.date}-${index}`}
+                            style={{ marginTop: '1rem' }}
+                          >
+                            <strong>Day {index + 1} — {day.date}</strong>
+                            <ul>
+                              {day.activities.map((activity, activityIndex) => (
+                                <li key={`${activity.name}-${activityIndex}`}>
+                                  {activity.start_time} — {activity.name}
+                                  {activity.location ? ` (${activity.location})` : ''}
+                                  {' — '}
+                                  {new Intl.NumberFormat('en-US', {
+                                    style: 'currency',
+                                    currency: itinerary.currency || 'USD',
+                                  }).format(activity.estimated_cost ?? 0)}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div
+                    className="trip-page__actions"
+                    style={{ marginTop: '1rem' }}
+                  >
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={rejectAlternative}
+                      disabled={alternativeBusy}
+                    >
+                      Keep Original
                     </Button>
 
                     <Button
-                      variant="ghost"
+                      variant="accent"
                       size="sm"
-                      onClick={cancelRegenerate}
+                      onClick={acceptAlternative}
+                      disabled={alternativeBusy}
                     >
-                      Cancel
+                      Use Alternative
                     </Button>
                   </div>
                 </Card>
@@ -657,11 +762,7 @@ swapDisabled={planning || confirming}
           )}
         </TabPanel>
 
-        <TabPanel
-          idPrefix="trip"
-          id="map"
-          selected={tab}
-        >
+        <TabPanel idPrefix="trip" id="map" selected={tab}>
           {tab === 'map' && (
             <ErrorBoundary
               fallback={
