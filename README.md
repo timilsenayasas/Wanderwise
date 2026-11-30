@@ -233,6 +233,10 @@ Each stay gets its own hotel suggestions from Places API (New) Text Search ("hot
   Reopening a section doesn't search again; only Refresh does. Set a requests-per-day quota on Places API (New) as in step 5.
 - **Google's rules:** only place IDs are stored, plus coordinates for at most 30 days (a pin's are refreshed when it's shown; any older than that are cleared at startup and on every pin request). Names, ratings, addresses and photos are fetched fresh and never saved. The list shows "Google Maps" attribution, and every photo credits its author and links to the place on Google Maps.
 
+#### Changing the plan with AI
+
+- **Chat panel (A7):** on a trip's Itinerary tab, "Change your plan with AI" sends a request like "make day 2 more relaxed" to `POST /api/trips/{id}/plan/refine` (uses `LLM_API_KEY`), then updates the days, budget and map right away. The conversation isn't saved.
+
 ### Troubleshooting
 
 | Symptom | Fix |

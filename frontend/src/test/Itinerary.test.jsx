@@ -597,3 +597,48 @@ describe("Hotel names on the Itinerary", () => {
     expect(nameRequests()).toHaveLength(2);
   });
 });
+
+describe('Trip page chat panel', () => {
+  it('shows the chat panel only when the trip has a plan', async () => {
+    mockLoad(null);
+    renderTrip();
+
+    expect(await screen.findByRole('button', { name: /generate ai itinerary/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Change your plan with AI' })).not.toBeInTheDocument();
+  });
+
+  it('updates the days from a chat reply without reloading the page', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    api.post.mockResolvedValue(savedPlan('Art Institute of Chicago', 'Field Museum'));
+    renderTrip();
+
+    expect(await screen.findByRole('heading', { name: 'Change your plan with AI' })).toBeInTheDocument();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/trips/7/budget'));
+    const budgetCalls = () => api.get.mock.calls.filter(([path]) => path === '/trips/7/budget').length;
+    const before = budgetCalls();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'add the Field Museum{Enter}');
+
+    expect(await screen.findByText('Field Museum')).toBeInTheDocument();
+    expect(screen.getByRole('log')).toHaveTextContent('I added 1 stop');
+    expect(api.post).toHaveBeenCalledWith('/trips/7/plan/refine', { message: 'add the Field Museum' });
+    expect(api.get.mock.calls.filter(([path]) => path === '/trips/7/plan')).toHaveLength(1); // no reload
+    await waitFor(() => expect(budgetCalls()).toBeGreaterThan(before)); // the total is asked for again
+  });
+
+  it('turns off Regenerate while the chat is changing the plan', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    let finish;
+    api.post.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderTrip();
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'make it relaxed{Enter}');
+
+    expect(screen.getByRole('button', { name: /regenerate/i })).toBeDisabled();
+
+    finish(savedPlan('Art Institute of Chicago', 'Lincoln Park'));
+
+    expect(await screen.findByText('Lincoln Park')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /regenerate/i })).toBeEnabled();
+  });
+});
