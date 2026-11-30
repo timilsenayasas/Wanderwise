@@ -10,11 +10,17 @@ vi.mock('../api/client', () => ({
     },
 }));
 
+const UTM = 'utm_source=wanderwise&utm_medium=referral';
+
 const PHOTO = {
-    photo_url: 'https://example.com/kathmandu.jpg',
+    photo_url: 'https://images.unsplash.com/photo-test?ixid=abc123&w=1080',
     photographer: 'Test Photographer',
-    photographer_url: 'https://www.pexels.com/',
+    photographer_url: `https://unsplash.com/@testphotographer?${UTM}`,
 };
+
+const creditText = (_, element) =>
+    element?.classList.contains('destination-photo__credit') &&
+    element.textContent === 'Photo by Test Photographer on Unsplash';
 
 beforeEach(() => {
     api.get.mockReset();
@@ -34,14 +40,43 @@ describe('DestinationPhoto - B4', () => {
         expect(api.get).toHaveBeenCalledWith('/photos?query=Kathmandu');
     });
 
-    it('credits the photographer and Pexels', async () => {
+    it('credits the photographer and Unsplash with links', async () => {
         api.get.mockResolvedValue(PHOTO);
 
         render(<DestinationPhoto destination="Kathmandu" />);
 
+        expect(await screen.findByText(creditText)).toBeInTheDocument();
+
+        const photographerLink = screen.getByRole('link', {
+            name: 'Test Photographer',
+        });
+        const unsplashLink = screen.getByRole('link', { name: 'Unsplash' });
+
+        expect(photographerLink).toHaveAttribute('href', PHOTO.photographer_url);
+        expect(unsplashLink).toHaveAttribute(
+            'href',
+            `https://unsplash.com/?${UTM}`
+        );
+
+        for (const link of [photographerLink, unsplashLink]) {
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        }
+    });
+
+    it('shows the photographer as plain text when there is no profile link', async () => {
+        api.get.mockResolvedValue({ ...PHOTO, photographer_url: null });
+
+        render(<DestinationPhoto destination="Kathmandu" />);
+
+        expect(await screen.findByText(creditText)).toBeInTheDocument();
         expect(
-            await screen.findByText('Photo by Test Photographer on Pexels')
-        ).toBeInTheDocument();
+            screen.queryByRole('link', { name: 'Test Photographer' })
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Unsplash' })).toHaveAttribute(
+            'href',
+            `https://unsplash.com/?${UTM}`
+        );
     });
 
     it('shows a fallback when no photo is available', async () => {

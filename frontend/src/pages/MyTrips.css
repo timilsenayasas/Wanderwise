@@ -130,6 +130,12 @@
 }
 
 /* Sits above the stretched link so the buttons still get their own taps. */
+/* Keep the photo credit links above the stretched trip link so they open Unsplash, not the trip.
+   The credit is already absolutely positioned, so z-index is all it needs. */
+.trip-card .destination-photo__credit {
+  z-index: 1;
+}
+
 .trip-card__actions {
   position: relative;
   z-index: 1;
