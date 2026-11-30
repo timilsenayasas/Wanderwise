@@ -85,7 +85,7 @@ def test_all_models_busy():
     assert attempted_models(client) == list(llm.GEMINI_MODELS)
 
 
-@pytest.mark.parametrize("code", [400, 401, 403, 404, 429, 500])
+@pytest.mark.parametrize("code", [400, 401, 403, 429, 500])
 def test_other_errors_do_not_trigger_fallback(code):
     client = Mock()
     client.models.generate_content.side_effect = make_api_error(code)
@@ -129,3 +129,22 @@ def test_request_parameters_preserved():
     for call in client.models.generate_content.call_args_list:
         assert call.kwargs["contents"] == "Test prompt"
         assert call.kwargs["config"] == config
+
+def test_fallback_after_404_retired_model():
+    client = Mock()
+    response = Mock()
+    client.models.generate_content.side_effect = [
+        make_api_error(404),
+        response,
+    ]
+
+    result = llm.generate_content_with_fallback(
+        client, contents="Test prompt"
+    )
+
+    assert result is response
+    assert attempted_models(client) == list(llm.GEMINI_MODELS[:2])
+
+
+def test_first_model_matches_previous_default():
+    assert llm.GEMINI_MODELS[0] == "gemini-3.5-flash-lite"

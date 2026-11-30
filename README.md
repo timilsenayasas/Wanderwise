@@ -238,14 +238,14 @@ Each stay gets its own hotel suggestions from Places API (New) Text Search ("hot
 ### Gemini Model Fallback (F6)
 
 WanderWise automatically attempts backup Gemini models when
-the primary model returns an HTTP 503 error.
+a model is busy (HTTP 503) or no longer available (HTTP 404).
 
 Models are attempted in the following order:
 
 1. gemini-3.5-flash-lite
-2. gemini-3.5-flash
-3. gemini-3.1-flash-lite
-4. gemini-2.5-flash
+2. gemini-3.8-flash
+3. gemini-flash-latest
+4. gemini-3.5-flash
 
 The fallback mechanism is shared by itinerary generation,
 itinerary refinement, and hotel price estimation.

@@ -12,12 +12,17 @@ from pydantic import ValidationError
 from app.config import logger, settings
 from app.schemas import ItineraryResponse, TripPlanRequest
 
+# First model = the one main used before F6 (works on the live site).
+# The backups were the ones that answered when 3.5-flash-lite was busy on Nov 5.
 GEMINI_MODELS = (
     "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
     "gemini-3.5-flash",
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
 )
+
+# 503 = model busy; 404 = model retired or renamed. Both mean "try the next one".
+FALLBACK_STATUS_CODES = (503, 404)
 
 # In-memory cache of generated itineraries, keyed by the exact request.
 # Bounded so a long-running server can't grow it forever; cleared on restart.
@@ -46,7 +51,7 @@ def get_gemini_client():
 
 
 def generate_content_with_fallback(client, **kwargs):
-    """Try each Gemini model in order, falling back only on HTTP 503."""
+    """Try each Gemini model in order, moving on when one is busy (503) or gone (404)."""
 
     last_error = None
 
@@ -63,13 +68,14 @@ def generate_content_with_fallback(client, **kwargs):
             return response
 
         except errors.APIError as exc:
-            if exc.code != 503:
+            if exc.code not in FALLBACK_STATUS_CODES:
                 raise
 
             last_error = exc
             logger.warning(
-                "Gemini model %s is busy. Trying next available model.",
+                "Gemini model %s unavailable (HTTP %s). Trying next model.",
                 model,
+                exc.code,
             )
 
     raise LLMServiceError(
