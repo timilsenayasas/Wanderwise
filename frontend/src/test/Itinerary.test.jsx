@@ -597,3 +597,61 @@ describe("Hotel names on the Itinerary", () => {
     expect(nameRequests()).toHaveLength(2);
   });
 });
+
+describe('Trip calendar export (A19)', () => {
+  it('shows the calendar button when a saved itinerary exists', async () => {
+    mockLoad(savedPlan('Art Institute of Chicago'));
+    renderTrip();
+
+    expect(
+      await screen.findByRole('button', { name: /add to calendar/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the calendar button when there is no itinerary', async () => {
+    mockLoad(null);
+    renderTrip();
+
+    await screen.findByRole('button', { name: /generate ai itinerary/i });
+
+    expect(
+      screen.queryByRole('button', { name: /add to calendar/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('downloads an ICS calendar file when the button is clicked', async () => {
+    const createObjectURL = vi.fn(() => 'blob:calendar-test');
+    const revokeObjectURL = vi.fn();
+
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    });
+
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function () {
+        expect(this.download).toBe('wanderwise-chicago-il.ics');
+        expect(this.href).toBe('blob:calendar-test');
+      });
+
+    try {
+      mockLoad(savedPlan('Art Institute of Chicago'));
+      renderTrip();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: /add to calendar/i }),
+      );
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(createObjectURL.mock.calls[0][0].type)
+        .toBe('text/calendar;charset=utf-8');
+      expect(click).toHaveBeenCalledTimes(1);
+
+      await waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:calendar-test');
+      }, { timeout: 2000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
