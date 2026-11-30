@@ -12,6 +12,7 @@ import BudgetTab from '../components/BudgetTab';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import DestinationPhoto from '../components/DestinationPhoto';
+import ChatPanel from '../components/ChatPanel';
 import EmptyState from '../components/EmptyState';
 import ErrorBoundary from '../components/ErrorBoundary';
 import ItineraryView from '../components/ItineraryView';
@@ -57,6 +58,7 @@ export default function Itinerary() {
   const [swappingActivityId, setSwappingActivityId] = useState(null);
   const [planError, setPlanError] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false); // the chat panel is changing the plan (A7)
   // Stay searches Google (billed), so it mounts on first open and then stays, hidden, until the page closes.
   const [stayOpened, setStayOpened] = useState(tab === 'stay');
   if (tab === 'stay' && !stayOpened) setStayOpened(true);
@@ -509,13 +511,21 @@ async function generatePlan() {
                   }
                   loading={planning}
                   loadingText="Regenerating…"
-                  disabled={swappingActivityId !== null}
+                  disabled={swappingActivityId !== null || chatBusy}
                   aria-expanded={confirming}
                   aria-controls="regenerate-confirm"
                 >
                   Regenerate
                 </Button>
               </div>
+
+              <ChatPanel
+                tripId={trip.id}
+                plan={plan}
+                onPlanUpdated={setPlan}
+                disabled={planning}
+                onBusyChange={setChatBusy}
+              />
 
               {confirming && (
                 <Card
@@ -534,6 +544,7 @@ async function generatePlan() {
                       variant="accent"
                       size="sm"
                       onClick={generatePlan}
+                      disabled={chatBusy}
                     >
                       Replace my plan
                     </Button>

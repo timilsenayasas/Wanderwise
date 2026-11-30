@@ -257,6 +257,10 @@ Hotel suggestions remain available without estimated prices.
 Automated tests simulate model failures without making live
 Gemini API requests.
 
+#### Changing the plan with AI
+
+- **Chat panel (A7):** on a trip's Itinerary tab, "Change your plan with AI" sends a request like "make day 2 more relaxed" to `POST /api/trips/{id}/plan/refine` (uses `LLM_API_KEY`), then updates the days, budget and map right away. The conversation isn't saved.
+
 ### Troubleshooting
 
 | Symptom | Fix |
