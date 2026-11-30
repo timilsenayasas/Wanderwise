@@ -38,8 +38,12 @@ function renderPanel(props = {}) {
   return handlers;
 }
 
+const UNDO_PLAN = { ...NEW_PLAN, can_undo: true };
+const UNDONE = 'Undone. Your plan is back to how it was before your last change.';
+
 const box = () => screen.getByRole('textbox', { name: 'Message' });
 const sendButton = () => screen.getByRole('button', { name: /send/i });
+const undoButton = () => screen.getByRole('button', { name: /undo last change|undoing/i });
 
 beforeEach(() => {
   api.post.mockReset();
@@ -177,5 +181,78 @@ describe('ChatPanel', () => {
 
     await waitFor(() => expect(screen.getByRole('log')).toHaveTextContent("I couldn't find anything to change"));
     expect(screen.queryByText('Plan updated')).not.toBeInTheDocument();
+  });
+
+  describe('Undo last change (A14)', () => {
+    it('is hidden when there is nothing to undo', () => {
+      renderPanel({ plan: { ...PLAN, can_undo: false } });
+
+      expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+    });
+
+    it('shows when the last chat change can be undone, even with an empty chat', () => {
+      renderPanel({ plan: UNDO_PLAN });
+
+      expect(undoButton()).toHaveAccessibleName('Undo last change');
+      expect(undoButton()).toBeEnabled();
+    });
+
+    it('undoes the change, hands over the restored plan and says so', async () => {
+      const user = userEvent.setup();
+      let finish;
+      api.post.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      const { onPlanUpdated, onBusyChange } = renderPanel({ plan: UNDO_PLAN });
+
+      await user.click(undoButton());
+
+      expect(api.post).toHaveBeenCalledWith('/trips/7/plan/undo');
+      expect(undoButton()).toHaveTextContent('Undoing…');
+      expect(undoButton()).toBeDisabled();
+      expect(box()).toHaveAttribute('readonly');
+      expect(onBusyChange).toHaveBeenLastCalledWith(true);
+
+      finish(PLAN);
+
+      expect(await screen.findByText(UNDONE)).toBeInTheDocument();
+      expect(onPlanUpdated).toHaveBeenCalledWith(PLAN);
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+      expect(box()).not.toHaveAttribute('readonly');
+      expect(box()).toHaveFocus();
+    });
+
+    it('is disabled while a message is sending', async () => {
+      const user = userEvent.setup();
+      api.post.mockReturnValue(new Promise(() => {}));
+      renderPanel({ plan: UNDO_PLAN });
+
+      await user.type(box(), 'add a cooking class{Enter}');
+
+      expect(undoButton()).toBeDisabled();
+      await user.click(undoButton());
+      expect(api.post).toHaveBeenCalledTimes(1);
+      expect(api.post).toHaveBeenCalledWith('/trips/7/plan/refine', { message: 'add a cooking class' });
+    });
+
+    it('is disabled while a new plan is being made', async () => {
+      const user = userEvent.setup();
+      renderPanel({ plan: UNDO_PLAN, disabled: true });
+
+      expect(undoButton()).toBeDisabled();
+      await user.click(undoButton());
+      expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('shows the server message on error and keeps the plan', async () => {
+      const user = userEvent.setup();
+      api.post.mockRejectedValue(new ApiError('Nothing to undo.', 404));
+      const { onPlanUpdated } = renderPanel({ plan: UNDO_PLAN });
+
+      await user.click(undoButton());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nothing to undo.');
+      expect(onPlanUpdated).not.toHaveBeenCalled();
+      expect(screen.queryByText(UNDONE)).not.toBeInTheDocument();
+      expect(undoButton()).toBeEnabled();
+    });
   });
 });

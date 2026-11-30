@@ -259,6 +259,7 @@ Gemini API requests.
 #### Changing the plan with AI
 
 - **Chat panel (A7):** on a trip's Itinerary tab, "Change your plan with AI" sends a request like "make day 2 more relaxed" to `POST /api/trips/{id}/plan/refine` (uses `LLM_API_KEY`), then updates the days, budget and map right away. The conversation isn't saved.
+- **Undo the last chat change (A14):** after a chat change, "Undo last change" in the chat panel calls `POST /api/trips/{id}/plan/undo` and puts back the plan from before it (no Gemini or Google call; your own expenses and hotel choices are kept). Only the last chat change can be undone, and generating a new plan, accepting an alternative or swapping an activity clears it.
 
 ### Troubleshooting
 

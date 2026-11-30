@@ -4,6 +4,7 @@ import { describePlanChange, NOTHING_CHANGED } from '../lib/planChanges';
 import { usePrefersReducedMotion } from '../lib/motion';
 import Button from './Button';
 import Card from './Card';
+import Icon from './Icon';
 import Spinner from './Spinner';
 import './ChatPanel.css';
 
@@ -12,8 +13,11 @@ const COUNTER_FROM = 1800; // the counter shows once the message is longer than 
 
 const EXAMPLES = ['Make day 2 more relaxed', 'Add more local food', 'Keep it under budget'];
 
+const UNDONE = 'Undone. Your plan is back to how it was before your last change.';
+
 /**
  * A7: change the saved plan by asking in plain words (POST /trips/{id}/plan/refine).
+ * A14: "Undo last change" (POST /trips/{id}/plan/undo) shows while plan.can_undo is true.
  * Messages live in page state only. The parent gets the new plan through onPlanUpdated.
  *
  *   <ChatPanel tripId={7} plan={plan} onPlanUpdated={setPlan} disabled={planning} onBusyChange={setBusy} />
@@ -22,6 +26,7 @@ export default function ChatPanel({ tripId, plan, onPlanUpdated, disabled = fals
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const nextId = useRef(0);
   const logRef = useRef(null);
   const boxRef = useRef(null);
@@ -34,7 +39,9 @@ export default function ChatPanel({ tripId, plan, onPlanUpdated, disabled = fals
   const noteId = `${id}-note`;
 
   const message = draft.trim();
-  const canSend = message.length > 0 && !waiting && !disabled;
+  const busy = waiting || undoing;
+  const canSend = message.length > 0 && !busy && !disabled;
+  const canUndo = Boolean(plan?.can_undo);
   const showCounter = draft.length > COUNTER_FROM;
 
   // Keep the newest message in view, scrolling only the list (not the page).
@@ -77,6 +84,24 @@ export default function ChatPanel({ tripId, plan, onPlanUpdated, disabled = fals
     } finally {
       setWaiting(false);
       onBusyChange?.(false);
+      boxRef.current?.focus();
+    }
+  }
+
+  async function undo() {
+    if (!canUndo || busy || disabled) return;
+    setUndoing(true);
+    onBusyChange?.(true);
+    try {
+      const result = await api.post(`/trips/${tripId}/plan/undo`);
+      onPlanUpdated(result);
+      addMessage('reply', UNDONE, { updated: true });
+    } catch (err) {
+      addMessage('error', err.message || 'Could not undo your last change. Please try again.');
+    } finally {
+      setUndoing(false);
+      onBusyChange?.(false);
+      // The button is disabled while loading (and gone after a success), so keep focus in the panel.
       boxRef.current?.focus();
     }
   }
@@ -132,6 +157,22 @@ export default function ChatPanel({ tripId, plan, onPlanUpdated, disabled = fals
         )}
       </ol>
 
+      {canUndo && (
+        <div className="chat-panel__undo">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={undo}
+            loading={undoing}
+            loadingText="Undoing…"
+            disabled={waiting || disabled}
+            aria-describedby={disabled ? noteId : undefined}
+          >
+            <Icon name="undo" size={18} /> Undo last change
+          </Button>
+        </div>
+      )}
+
       {messages.length === 0 && !waiting && (
         <div className="chat-panel__examples">
           <p className="chat-panel__hint" id={examplesId}>
@@ -162,7 +203,7 @@ export default function ChatPanel({ tripId, plan, onPlanUpdated, disabled = fals
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
-          readOnly={waiting}
+          readOnly={busy}
           aria-describedby={showCounter ? counterId : undefined}
         />
         <div className="chat-panel__footer">
