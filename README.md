@@ -5,6 +5,8 @@ A travel planning web app that tells you everything you need to know about getti
 Capstone project — CSCE 4901 CAPSTONE 1, Sec 002
 Instructor: David Keathly
 
+**Live app:** https://wanderwise-pq17.onrender.com (free hosting: the first visit after 15 idle minutes takes about a minute to wake up)
+
 ---
 
 ## The Problem
@@ -148,7 +150,7 @@ In [Google Cloud Console](https://console.cloud.google.com/), use the **same pro
 
 1. **Turn on the APIs:** APIs & Services → Library → enable **Maps JavaScript API**, **Geocoding API** and **Places API (New)**. (Not the legacy "Places API": we use the new one.)
 2. **Browser key** (shows the map): APIs & Services → Credentials → Create credentials → API key, then edit it:
-   - Application restrictions: **Websites** → add `http://localhost:5173/*` (and the live URL once we have one).
+   - Application restrictions: **Websites** → add `http://localhost:5173/*` and `https://wanderwise-pq17.onrender.com/*`.
    - API restrictions: **Restrict key** → **Maps JavaScript API** only.
    - Put it in `frontend/.env` as `VITE_GOOGLE_MAPS_KEY=...`
 3. **Server key** (turns each activity's location into coordinates when a plan is saved, and finds hotels for the Stay tab): create a second API key.
